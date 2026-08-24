@@ -5,6 +5,8 @@ Tests: ``tests/test_layers.py``.
 
 from __future__ import annotations
 
+import numpy as np
+
 from tensorkit.nn.module import Module
 from tensorkit.tensor import Tensor
 
@@ -50,6 +52,14 @@ class Embedding(Module):
         """Create and initialise the embedding table."""
         raise NotImplementedError("Milestone 4")
 
-    def forward(self, indices: Tensor) -> Tensor:
-        """Return ``weight[indices]``; shape ``(*indices.shape, embedding_dim)``."""
+    def forward(self, indices: np.ndarray) -> Tensor:
+        """Return ``weight[indices]``; shape ``(*indices.shape, embedding_dim)``.
+
+        ``indices`` is a plain integer ``ndarray``, **not** a Tensor. Erratum: the first draft
+        typed it as ``Tensor``, which is unsatisfiable -- ``Tensor.__init__`` rejects integer
+        dtypes outright (see ``ops._dtype_guard``), because an integer tensor produces an integer
+        gradient that truncates to zero and reads as a vanishing gradient. Token ids are data and
+        are never differentiable, so they never belong on the tape. Same reasoning as
+        ``CrossEntropyLoss``'s target.
+        """
         raise NotImplementedError("Milestone 4")

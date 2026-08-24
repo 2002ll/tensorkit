@@ -70,12 +70,17 @@ class CrossEntropyLoss(Module):
         """Store the reduction mode, the ignore index, and the smoothing factor."""
         raise NotImplementedError("Milestone 6")
 
-    def forward(self, logits: Tensor, targets: Tensor) -> Tensor:
+    def forward(self, logits: Tensor, targets: np.ndarray) -> Tensor:
         """Return cross-entropy of ``logits`` against integer class ``targets``.
 
         Args:
             logits: ``(N, C)`` or ``(N, T, C)`` unnormalised scores.
-            targets: ``(N,)`` or ``(N, T)`` integer class indices -- not one-hot.
+            targets: ``(N,)`` or ``(N, T)`` integer class indices -- not one-hot. A plain
+                ``ndarray``, **not** a Tensor. Erratum: the first draft typed this as ``Tensor``,
+                which is unsatisfiable -- ``Tensor.__init__`` rejects integer dtypes (see
+                ``ops._dtype_guard``) because an integer tensor's gradient truncates to zero and
+                reads as a vanishing gradient. Labels are data, are never differentiable, and so
+                never belong on the tape. Same reasoning as ``Embedding``'s indices.
 
         **Why fused.** The naive composition ``-log(softmax(x)[target])`` overflows for large
         logits and underflows to ``log(0) = -inf`` for very negative ones. Written as
