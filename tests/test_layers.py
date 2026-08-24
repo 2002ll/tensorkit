@@ -331,7 +331,7 @@ def test_dropout_resamples_the_mask_every_call():
 def test_embedding_forward_is_a_gather():
     """Shape is ``(*indices.shape, embedding_dim)``."""
     layer = Embedding(10, 4, seed=0)
-    indices = Tensor(np.array([[1, 2, 3], [4, 5, 6]]), dtype=np.int64)
+    indices = np.array([[1, 2, 3], [4, 5, 6]], dtype=np.int64)
 
     out = layer(indices)
 
@@ -349,7 +349,7 @@ def test_embedding_backward_accumulates_repeats():
     exactly twice the gradient of row 2. Assignment gives them the same value.
     """
     layer = Embedding(5, 3, seed=0)
-    indices = Tensor(np.array([1, 1, 2]), dtype=np.int64)
+    indices = np.array([1, 1, 2], dtype=np.int64)
 
     layer(indices).sum().backward()
 
@@ -385,7 +385,7 @@ def test_embedding_padding_index_stays_zero():
         detail="padding_idx's row must be zero after initialisation",
     )
 
-    layer(Tensor(np.array([0, 0, 1]), dtype=np.int64)).sum().backward()
+    layer(np.array([0, 0, 1], dtype=np.int64)).sum().backward()
     grad = np.asarray(weight.grad, dtype=np.float64)
 
     I_EMB_ACCUM.all_close(
@@ -403,7 +403,7 @@ def test_embedding_out_of_range_index_names_the_offender():
     layer = Embedding(5, 3, seed=0)
 
     with pytest.raises((IndexError, ValueError)) as caught:
-        layer(Tensor(np.array([0, 7]), dtype=np.int64))
+        layer(np.array([0, 7], dtype=np.int64))
 
     assert "7" in str(caught.value), (
         f"the error was {str(caught.value)!r}, which does not mention the offending index 7. "

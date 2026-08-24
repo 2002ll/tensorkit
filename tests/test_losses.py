@@ -68,9 +68,14 @@ def _t(array) -> Tensor:
     return Tensor(np.asarray(array, dtype=np.float64), requires_grad=True, dtype=np.float64)
 
 
-def _labels(values) -> Tensor:
-    """Integer class labels, which are data and never require gradients."""
-    return Tensor(np.asarray(values, dtype=np.int64), dtype=np.int64)
+def _labels(values) -> np.ndarray:
+    """Integer class labels.
+
+    A plain ndarray, not a Tensor: ``Tensor`` rejects integer dtypes on purpose, because an
+    integer tensor's gradient truncates to zero and reads as a vanishing gradient. Labels are
+    data and never belong on the tape.
+    """
+    return np.asarray(values, dtype=np.int64)
 
 
 def _softmax(x: np.ndarray) -> np.ndarray:

@@ -19,6 +19,7 @@ import pytest
 from rubric import invariant
 from tensorkit.nn.linear import Linear
 from tensorkit.nn.module import Module, Parameter
+from tensorkit.tensor import Tensor
 
 pytestmark = pytest.mark.m4
 
@@ -96,7 +97,7 @@ class WithBuffer(Module):
         """Register one of each."""
         super().__init__()
         self.register_parameter("gain", Parameter(np.ones(3)))
-        self.register_buffer("running_mean", np.zeros(3))
+        self.register_buffer("running_mean", Tensor(np.zeros(3)))
 
     def forward(self, x):
         """Return the input unchanged."""
