@@ -73,14 +73,18 @@ def _t(array: np.ndarray) -> Tensor:
     return Tensor(np.asarray(array, dtype=np.float64), requires_grad=True, dtype=np.float64)
 
 
-def _stat_entries(module) -> dict:
+def _stat_entries(module) -> dict[str, np.ndarray]:
     """The running-statistics entries of ``state_dict()``, found by name.
 
     Deliberately not hard-coded to ``running_mean``: the specification fixes that the statistics
-    are buffers, not what they are called.
+    are buffers (I-MOD-BUFFER), not what they are called.
+
+    ``state_dict()`` returns plain ``np.ndarray`` -- a checkpoint carries no graph structure, so
+    ``np.savez(**state_dict)`` just works. These are therefore copies, and comparing them across
+    two calls compares values rather than identity.
     """
     return {
-        name: value
+        name: np.asarray(value, dtype=np.float64)
         for name, value in module.state_dict().items()
         if "mean" in name.lower() or "var" in name.lower()
     }
@@ -201,13 +205,26 @@ def test_running_statistics_are_buffers_not_parameters():
         f"expected running mean and variance in state_dict(), found keys {sorted(stats)}",
     )
 
-    param_ids = {id(p) for p in layer.parameters()}
-    for name, value in stats.items():
-        I_MOD_BUFFER.check(
-            id(value) not in param_ids,
-            f"state_dict entry {name!r} is also yielded by parameters(), so the optimiser will "
-            f"apply momentum and weight decay to a running statistic",
-        )
+    # BatchNorm1d(4) with affine=True learns exactly two things: a per-feature gain and a
+    # per-feature bias. If parameters() yields more than that, the running statistics are in
+    # there too and the optimiser will apply momentum and weight decay to a statistic.
+    params = list(layer.parameters())
+    I_MOD_BUFFER.equal(
+        len(params),
+        2,
+        detail=(
+            f"parameters() yielded {len(params)} tensors of shapes "
+            f"{[tuple(np.shape(p.data)) for p in params]}; an affine BatchNorm1d learns a gain "
+            f"and a bias, and nothing else"
+        ),
+    )
+
+    buffered = list(layer.buffers())
+    I_MOD_BUFFER.check(
+        len(buffered) >= 2,
+        f"buffers() yielded {len(buffered)} tensors; the running mean and variance must be "
+        f"registered as buffers so they are saved with the model and hidden from the optimiser",
+    )
 
 
 def test_batchnorm_updates_running_statistics_in_train_only(rng):
@@ -215,11 +232,11 @@ def test_batchnorm_updates_running_statistics_in_train_only(rng):
     layer = BatchNorm1d(3)
     x = rng.standard_normal((8, 3)) * 2.0 + 1.0
 
-    before = {k: np.array(v.data, dtype=np.float64) for k, v in _stat_entries(layer).items()}
+    before = _stat_entries(layer)
 
     layer.train()
     layer(_t(x))
-    after_train = {k: np.array(v.data, dtype=np.float64) for k, v in _stat_entries(layer).items()}
+    after_train = _stat_entries(layer)
 
     moved = any(not np.allclose(before[k], after_train[k]) for k in before)
     I_NORM_MODE.check(
@@ -230,7 +247,7 @@ def test_batchnorm_updates_running_statistics_in_train_only(rng):
 
     layer.eval()
     layer(_t(x * 3.0 + 7.0))
-    after_eval = {k: np.array(v.data, dtype=np.float64) for k, v in _stat_entries(layer).items()}
+    after_eval = _stat_entries(layer)
 
     for k in after_train:
         I_NORM_MODE.all_close(
