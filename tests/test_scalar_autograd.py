@@ -236,6 +236,27 @@ def test_chain_rule_through_a_product_whose_output_grad_is_not_one():
     I_ACCUM.close(b.grad, 2.0 * e6, rtol=1e-9, detail="d(e^(ab))/db is a*e^(ab), not a")
 
 
+def test_relu_receives_a_non_unit_incoming_gradient():
+    """A fifth instance of the same gap, caught only by a third mutation run.
+
+    ``test_relu_subgradient_at_exactly_zero`` fixed the forward-vs-backward comparison at the
+    kink, but its ``out.backward()`` still hands relu's own multiply an incoming gradient of
+    1.0 -- same blind spot as ``__mul__``, ``exp`` and ``tanh`` before it. Confirmed by hand:
+    mutating line 136's ``*`` to ``**`` still passed the whole suite until this test existed.
+
+    ``out = relu(a) * b`` with a=2, b=5, so relu is not the graph root:
+        d(out)/da = b if a > 0 else 0   = 5
+        d(out)/db = relu(a)             = 2
+    """
+    a, b = Value(2.0), Value(5.0)
+    out = a.relu() * b
+    out.backward()
+
+    assert out.data == pytest.approx(10.0)
+    I_ACCUM.close(a.grad, 5.0, detail="relu's incoming gradient is b, not 1")
+    I_ACCUM.close(b.grad, 2.0, detail="d(relu(a)*b)/db is relu(a)")
+
+
 def test_unary_ops_receive_a_non_unit_incoming_gradient():
     """The same gap as above, for the unary ops rather than the product.
 
